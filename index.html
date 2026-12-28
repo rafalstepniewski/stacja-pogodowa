@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="robots" content="noindex, nofollow">
   <title>Stacja Pogodowa VEVOR</title>
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#0f172a">
@@ -11,10 +12,13 @@
   <style>
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     body { margin: 0; background-color: #0f172a; color: #f8fafc; padding: 20px 16px 40px; display: flex; flex-direction: column; align-items: center; min-height: 100vh; }
-    .header { width: 100%; max-width: 460px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
-    .status-badge { font-size: 12px; padding: 6px 12px; border-radius: 20px; background: #334155; color: #cbd5e1; font-weight: 600; }
+    .header { width: 100%; max-width: 460px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; gap: 8px; }
+    .header-actions { display: flex; align-items: center; gap: 8px; }
+    .status-badge { font-size: 12px; padding: 6px 12px; border-radius: 20px; background: #334155; color: #cbd5e1; font-weight: 600; white-space: nowrap; }
     .status-badge.online { background: #064e3b; color: #34d399; }
     .status-badge.offline { background: #7f1d1d; color: #fca5a5; }
+    .btn-small { background: #1e293b; color: #cbd5e1; border: 1px solid #475569; padding: 6px 10px; border-radius: 10px; font-size: 12px; font-weight: 600; cursor: pointer; }
+    .btn-small:active { transform: scale(0.97); }
     .grid { width: 100%; max-width: 460px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
     .card { background: #1e293b; border-radius: 16px; padding: 16px; border: 1px solid #334155; box-shadow: 0 4px 10px rgba(0,0,0,0.2); }
     .card.full { grid-column: span 2; }
@@ -22,18 +26,39 @@
     .card-value { font-size: 24px; font-weight: 700; }
     .card-sub { font-size: 12px; color: #94a3b8; margin-top: 4px; }
     .row { display: flex; gap: 10px; align-items: center; margin-top: 10px; }
-    input[type="number"] { flex: 1; background: #0f172a; border: 1px solid #475569; color: #f8fafc; padding: 12px; border-radius: 12px; font-size: 16px; }
-    button { background: #2563eb; color: #fff; border: none; padding: 12px 18px; border-radius: 12px; font-size: 15px; font-weight: 600; cursor: pointer; }
-    button:active { transform: scale(0.97); }
+    input[type="number"], input[type="text"], input[type="password"] {
+      flex: 1; background: #0f172a; border: 1px solid #475569; color: #f8fafc;
+      padding: 12px; border-radius: 12px; font-size: 16px; width: 100%;
+    }
+    button.primary { background: #2563eb; color: #fff; border: none; padding: 12px 18px; border-radius: 12px; font-size: 15px; font-weight: 600; cursor: pointer; }
+    button.primary:active { transform: scale(0.97); }
     .alert-on { color: #f87171; }
     .alert-off { color: #34d399; }
     .footer { margin-top: 16px; font-size: 11px; color: #64748b; text-align: center; }
+
+    .login-overlay {
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.96);
+      display: none; align-items: center; justify-content: center; padding: 20px; z-index: 100;
+    }
+    .login-overlay.active { display: flex; }
+    .login-box {
+      width: 100%; max-width: 400px; background: #1e293b; border: 1px solid #334155;
+      border-radius: 20px; padding: 22px; box-shadow: 0 12px 30px rgba(0,0,0,0.45);
+    }
+    .login-title { margin: 0 0 6px; font-size: 20px; }
+    .login-desc { margin: 0 0 16px; font-size: 13px; color: #94a3b8; line-height: 1.45; }
+    .field { margin-bottom: 12px; }
+    .field label { display: block; font-size: 12px; color: #cbd5e1; margin-bottom: 6px; }
+    .login-error { color: #f87171; font-size: 12px; margin-top: 8px; min-height: 16px; }
   </style>
 </head>
 <body>
   <div class="header">
     <h2 style="margin:0; font-size:20px;">Stacja VEVOR</h2>
-    <div id="status" class="status-badge">Łączenie...</div>
+    <div class="header-actions">
+      <div id="status" class="status-badge">Offline</div>
+      <button class="btn-small" onclick="openLoginModal(true)" title="Zmień dane logowania">Konto</button>
+    </div>
   </div>
 
   <div class="grid">
@@ -85,29 +110,55 @@
       <div class="card-title">Próg opadów deszczu (aktualnie: <strong id="threshold-val">--</strong> mm)</div>
       <div class="row">
         <input type="number" id="threshold-input" step="0.5" min="0" max="50" placeholder="np. 5.0">
-        <button onclick="setThreshold()">Zapisz</button>
+        <button class="primary" onclick="setThreshold()">Zapisz</button>
       </div>
     </div>
   </div>
 
-  <div class="footer" id="last-update">Oczekiwanie na dane...</div>
+  <div class="footer" id="last-update">Zaloguj się, aby połączyć ze stacją...</div>
+
+  <div id="login-overlay" class="login-overlay">
+    <div class="login-box">
+      <h3 class="login-title">Logowanie MQTT</h3>
+      <p class="login-desc">
+        Dane zostaną zapamiętane wyłącznie w pamięci przeglądarki na tym telefonie (nie trafiają do kodu na GitHubie).
+      </p>
+      <form onsubmit="handleLoginSubmit(event)">
+        <div class="field">
+          <label for="mqtt-user">Użytkownik EMQX</label>
+          <input type="text" id="mqtt-user" autocomplete="username" required>
+        </div>
+        <div class="field">
+          <label for="mqtt-pass">Hasło EMQX</label>
+          <input type="password" id="mqtt-pass" autocomplete="current-password" placeholder="Wpisz hasło" required>
+        </div>
+        <div class="row" style="margin-top: 16px;">
+          <button type="submit" class="primary" style="flex:1;">Zapisz i połącz</button>
+          <button type="button" class="btn-small" style="padding:12px 14px;" onclick="clearSavedCredentials()">Wyczyść</button>
+        </div>
+        <div id="login-error" class="login-error"></div>
+      </form>
+    </div>
+  </div>
 
   <script>
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('sw.js');
     }
 
-    // >>> UZUPEŁNIJ TYLKO SWOJE HASŁO Z EMQX PONIŻEJ <<<
+    const STORAGE_USER_KEY = 'vevor_mqtt_user';
+    const STORAGE_PASS_KEY = 'vevor_mqtt_pass';
+    const DEFAULT_USER = 'Rafal';
     const host = 'wss://ia117221.aka.eu-central-1.emqxsl.com:8084/mqtt';
-    const options = {
-      username: 'Rafal',
-      password: 'TWOJE_HASLO_EMQX',
-      clientId: 'vevor_pwa_' + Math.random().toString(16).slice(2, 10)
-    };
 
     const statusEl = document.getElementById('status');
     const lastUpdateEl = document.getElementById('last-update');
-    const client = mqtt.connect(host, options);
+    const overlayEl = document.getElementById('login-overlay');
+    const userInputEl = document.getElementById('mqtt-user');
+    const passInputEl = document.getElementById('mqtt-pass');
+    const loginErrorEl = document.getElementById('login-error');
+
+    let client = null;
 
     const topics = [
       'stacja/vevor/temperatura',
@@ -129,88 +180,174 @@
       return dirs[Math.round(num / 45) % 8];
     }
 
-    client.on('connect', () => {
-      statusEl.textContent = 'Online';
-      statusEl.className = 'status-badge online';
-      client.subscribe(topics);
-    });
+    function openLoginModal(allowCloseIfConnected = false) {
+      const savedUser = localStorage.getItem(STORAGE_USER_KEY) || DEFAULT_USER;
+      const savedPass = localStorage.getItem(STORAGE_PASS_KEY) || '';
+      userInputEl.value = savedUser;
+      passInputEl.value = savedPass;
+      loginErrorEl.textContent = '';
+      overlayEl.classList.add('active');
+      if (!allowCloseIfConnected) {
+        passInputEl.focus();
+      }
+    }
 
-    client.on('reconnect', () => {
-      statusEl.textContent = 'Łączenie...';
-      statusEl.className = 'status-badge';
-    });
+    function closeLoginModal() {
+      overlayEl.classList.remove('active');
+    }
 
-    client.on('offline', () => {
+    function clearSavedCredentials() {
+      localStorage.removeItem(STORAGE_USER_KEY);
+      localStorage.removeItem(STORAGE_PASS_KEY);
+      if (client) {
+        client.end(true);
+        client = null;
+      }
       statusEl.textContent = 'Offline';
       statusEl.className = 'status-badge offline';
-    });
+      lastUpdateEl.textContent = 'Zapisane dane zostały usunięte.';
+      userInputEl.value = DEFAULT_USER;
+      passInputEl.value = '';
+      loginErrorEl.textContent = '';
+      overlayEl.classList.add('active');
+    }
 
-    client.on('message', (topic, message) => {
-      const val = message.toString();
-      const now = new Date();
-      lastUpdateEl.textContent = 'Ostatnia aktualizacja: ' + now.toLocaleTimeString('pl-PL');
-
-      switch (topic) {
-        case 'stacja/vevor/temperatura':
-          document.getElementById('temp').textContent = parseFloat(val).toFixed(1);
-          break;
-        case 'stacja/vevor/wilgotnosc':
-          document.getElementById('hum').textContent = parseFloat(val).toFixed(0);
-          break;
-        case 'stacja/vevor/wiatr_predkosc':
-          document.getElementById('wind').textContent = parseFloat(val).toFixed(1);
-          break;
-        case 'stacja/vevor/wiatr_poryw':
-          document.getElementById('gust').textContent = parseFloat(val).toFixed(1);
-          break;
-        case 'stacja/vevor/wiatr_kierunek': {
-          const deg = Math.round(parseFloat(val));
-          document.getElementById('wind-dir').textContent = deg;
-          document.getElementById('wind-dir-txt').textContent = degToCompass(deg);
-          break;
-        }
-        case 'stacja/vevor/deszcz_suma':
-          document.getElementById('rain-total').textContent = parseFloat(val).toFixed(1);
-          break;
-        case 'stacja/vevor/deszcz_dzienny':
-          document.getElementById('rain-day').textContent = parseFloat(val).toFixed(1);
-          break;
-        case 'stacja/vevor/uv':
-          document.getElementById('uv').textContent = parseFloat(val).toFixed(0);
-          break;
-        case 'stacja/vevor/jasnosc':
-          document.getElementById('lux').textContent = parseFloat(val).toFixed(0);
-          break;
-        case 'stacja/vevor/bateria_slaba':
-          document.getElementById('battery').textContent = val.toUpperCase() === 'ON' ? 'SŁABA' : 'OK';
-          break;
-        case 'stacja/vevor/podlewanie_wstrzymane': {
-          const el = document.getElementById('irrigation');
-          if (val.toUpperCase() === 'ON') {
-            el.textContent = 'WSTRZYMANE';
-            el.className = 'card-value alert-on';
-          } else {
-            el.textContent = 'AKTYWNE';
-            el.className = 'card-value alert-off';
-          }
-          break;
-        }
-        case 'stacja/vevor/prog_opadow/stan': {
-          const num = parseFloat(val).toFixed(1);
-          document.getElementById('threshold-val').textContent = num;
-          if (!document.getElementById('threshold-input').value) {
-            document.getElementById('threshold-input').value = num;
-          }
-          break;
-        }
+    function connectMqtt(username, password) {
+      if (client) {
+        client.end(true);
+        client = null;
       }
-    });
+
+      statusEl.textContent = 'Łączenie...';
+      statusEl.className = 'status-badge';
+      lastUpdateEl.textContent = 'Łączenie z brokerem EMQX...';
+
+      const options = {
+        username: username,
+        password: password,
+        clientId: 'vevor_pwa_' + Math.random().toString(16).slice(2, 10),
+        reconnectPeriod: 4000
+      };
+
+      client = mqtt.connect(host, options);
+
+      client.on('connect', () => {
+        closeLoginModal();
+        statusEl.textContent = 'Online';
+        statusEl.className = 'status-badge online';
+        client.subscribe(topics);
+      });
+
+      client.on('reconnect', () => {
+        statusEl.textContent = 'Łączenie...';
+        statusEl.className = 'status-badge';
+      });
+
+      client.on('offline', () => {
+        statusEl.textContent = 'Offline';
+        statusEl.className = 'status-badge offline';
+      });
+
+      client.on('error', (err) => {
+        console.error('MQTT error:', err);
+        statusEl.textContent = 'Błąd';
+        statusEl.className = 'status-badge offline';
+        loginErrorEl.textContent = 'Nie udało się połączyć. Sprawdź login i hasło.';
+      });
+
+      client.on('message', (topic, message) => {
+        const val = message.toString();
+        const now = new Date();
+        lastUpdateEl.textContent = 'Ostatnia aktualizacja: ' + now.toLocaleTimeString('pl-PL');
+
+        switch (topic) {
+          case 'stacja/vevor/temperatura':
+            document.getElementById('temp').textContent = parseFloat(val).toFixed(1);
+            break;
+          case 'stacja/vevor/wilgotnosc':
+            document.getElementById('hum').textContent = parseFloat(val).toFixed(0);
+            break;
+          case 'stacja/vevor/wiatr_predkosc':
+            document.getElementById('wind').textContent = parseFloat(val).toFixed(1);
+            break;
+          case 'stacja/vevor/wiatr_poryw':
+            document.getElementById('gust').textContent = parseFloat(val).toFixed(1);
+            break;
+          case 'stacja/vevor/wiatr_kierunek': {
+            const deg = Math.round(parseFloat(val));
+            document.getElementById('wind-dir').textContent = deg;
+            document.getElementById('wind-dir-txt').textContent = degToCompass(deg);
+            break;
+          }
+          case 'stacja/vevor/deszcz_suma':
+            document.getElementById('rain-total').textContent = parseFloat(val).toFixed(1);
+            break;
+          case 'stacja/vevor/deszcz_dzienny':
+            document.getElementById('rain-day').textContent = parseFloat(val).toFixed(1);
+            break;
+          case 'stacja/vevor/uv':
+            document.getElementById('uv').textContent = parseFloat(val).toFixed(0);
+            break;
+          case 'stacja/vevor/jasnosc':
+            document.getElementById('lux').textContent = parseFloat(val).toFixed(0);
+            break;
+          case 'stacja/vevor/bateria_slaba':
+            document.getElementById('battery').textContent = val.toUpperCase() === 'ON' ? 'SŁABA' : 'OK';
+            break;
+          case 'stacja/vevor/podlewanie_wstrzymane': {
+            const el = document.getElementById('irrigation');
+            if (val.toUpperCase() === 'ON') {
+              el.textContent = 'WSTRZYMANE';
+              el.className = 'card-value alert-on';
+            } else {
+              el.textContent = 'AKTYWNE';
+              el.className = 'card-value alert-off';
+            }
+            break;
+          }
+          case 'stacja/vevor/prog_opadow/stan': {
+            const num = parseFloat(val).toFixed(1);
+            document.getElementById('threshold-val').textContent = num;
+            if (!document.getElementById('threshold-input').value) {
+              document.getElementById('threshold-input').value = num;
+            }
+            break;
+          }
+        }
+      });
+    }
+
+    function handleLoginSubmit(event) {
+      event.preventDefault();
+      const username = userInputEl.value.trim();
+      const password = passInputEl.value;
+      if (!username || !password) {
+        loginErrorEl.textContent = 'Wpisz użytkownika oraz hasło.';
+        return;
+      }
+      localStorage.setItem(STORAGE_USER_KEY, username);
+      localStorage.setItem(STORAGE_PASS_KEY, password);
+      loginErrorEl.textContent = '';
+      connectMqtt(username, password);
+    }
 
     function setThreshold() {
+      if (!client || !client.connected) {
+        openLoginModal(true);
+        return;
+      }
       const input = document.getElementById('threshold-input');
       const parsed = parseFloat(input.value);
       if (isNaN(parsed) || parsed < 0 || parsed > 50) return;
       client.publish('stacja/vevor/prog_opadow/komenda', parsed.toFixed(1));
+    }
+
+    const initialUser = localStorage.getItem(STORAGE_USER_KEY);
+    const initialPass = localStorage.getItem(STORAGE_PASS_KEY);
+    if (initialUser && initialPass) {
+      connectMqtt(initialUser, initialPass);
+    } else {
+      openLoginModal(false);
     }
   </script>
 </body>
