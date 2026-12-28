@@ -21,10 +21,14 @@
     .btn-small:active { transform: scale(0.97); }
     .grid { width: 100%; max-width: 460px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
     .card { background: #1e293b; border-radius: 16px; padding: 16px; border: 1px solid #334155; box-shadow: 0 4px 10px rgba(0,0,0,0.2); }
+    .card.clickable { cursor: pointer; transition: border-color 0.15s ease, transform 0.12s ease; }
+    .card.clickable:hover { border-color: #60a5fa; }
+    .card.clickable:active { transform: scale(0.98); }
     .card.full { grid-column: span 2; }
     .card-title { font-size: 12px; color: #94a3b8; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.4px; }
     .card-value { font-size: 24px; font-weight: 700; }
     .card-sub { font-size: 12px; color: #94a3b8; margin-top: 4px; }
+    .card-hint { font-size: 10px; color: #64748b; margin-top: 6px; }
     .row { display: flex; gap: 10px; align-items: center; margin-top: 10px; }
     input[type="number"], input[type="text"], input[type="password"] {
       flex: 1; background: #0f172a; border: 1px solid #475569; color: #f8fafc;
@@ -36,20 +40,31 @@
     .alert-off { color: #34d399; }
     .footer { margin-top: 16px; font-size: 11px; color: #64748b; text-align: center; }
 
-    .login-overlay {
-      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.96);
-      display: none; align-items: center; justify-content: center; padding: 20px; z-index: 100;
+    /* Modal logowania */
+    .login-overlay, .chart-overlay {
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.95);
+      display: none; align-items: center; justify-content: center; padding: 18px; z-index: 100;
     }
-    .login-overlay.active { display: flex; }
-    .login-box {
-      width: 100%; max-width: 400px; background: #1e293b; border: 1px solid #334155;
-      border-radius: 20px; padding: 22px; box-shadow: 0 12px 30px rgba(0,0,0,0.45);
+    .login-overlay.active, .chart-overlay.active { display: flex; }
+    .login-box, .chart-box {
+      width: 100%; max-width: 440px; background: #1e293b; border: 1px solid #334155;
+      border-radius: 20px; padding: 20px; box-shadow: 0 12px 30px rgba(0,0,0,0.45);
     }
-    .login-title { margin: 0 0 6px; font-size: 20px; }
-    .login-desc { margin: 0 0 16px; font-size: 13px; color: #94a3b8; line-height: 1.45; }
+    .login-title, .chart-title { margin: 0 0 6px; font-size: 19px; }
+    .login-desc, .chart-sub { margin: 0 0 14px; font-size: 12px; color: #94a3b8; line-height: 1.4; }
     .field { margin-bottom: 12px; }
     .field label { display: block; font-size: 12px; color: #cbd5e1; margin-bottom: 6px; }
     .login-error { color: #f87171; font-size: 12px; margin-top: 8px; min-height: 16px; }
+    .chart-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 8px; }
+    canvas#history-canvas {
+      width: 100%; height: 220px; background: #0f172a; border: 1px solid #334155;
+      border-radius: 14px; display: block;
+    }
+    .chart-stats {
+      display: flex; justify-content: space-between; font-size: 12px; color: #94a3b8;
+      margin-top: 10px; gap: 8px; flex-wrap: wrap;
+    }
+    .chart-stats strong { color: #f8fafc; }
   </style>
 </head>
 <body>
@@ -62,20 +77,23 @@
   </div>
 
   <div class="grid">
-    <div class="card">
+    <div class="card clickable" onclick="openChart('temp', 'Temperatura', '°C', 1)">
       <div class="card-title">Temperatura</div>
       <div class="card-value"><span id="temp">--</span> °C</div>
+      <div class="card-hint">Kliknij, aby zobaczyć wykres</div>
     </div>
 
-    <div class="card">
+    <div class="card clickable" onclick="openChart('hum', 'Wilgotność', '%', 0)">
       <div class="card-title">Wilgotność</div>
       <div class="card-value"><span id="hum">--</span> %</div>
+      <div class="card-hint">Kliknij, aby zobaczyć wykres</div>
     </div>
 
-    <div class="card">
+    <div class="card clickable" onclick="openChart('rain_day', 'Deszcz (dzisiaj)', 'mm', 1)">
       <div class="card-title">Deszcz (dzisiaj)</div>
       <div class="card-value"><span id="rain-day">--</span> mm</div>
       <div class="card-sub">Suma: <span id="rain-total">--</span> mm</div>
+      <div class="card-hint">Kliknij, aby zobaczyć wykres</div>
     </div>
 
     <div class="card">
@@ -84,26 +102,30 @@
       <div class="card-sub">Bateria stacji: <span id="battery">--</span></div>
     </div>
 
-    <div class="card">
+    <div class="card clickable" onclick="openChart('wind', 'Wiatr', 'km/h', 1)">
       <div class="card-title">Wiatr</div>
       <div class="card-value"><span id="wind">--</span> <span style="font-size:14px;font-weight:400;">km/h</span></div>
       <div class="card-sub">Poryw: <span id="gust">--</span> km/h</div>
+      <div class="card-hint">Kliknij, aby zobaczyć wykres</div>
     </div>
 
-    <div class="card">
+    <div class="card clickable" onclick="openChart('wind_dir', 'Kierunek wiatru', '°', 0)">
       <div class="card-title">Kierunek wiatru</div>
       <div class="card-value"><span id="wind-dir">--</span>°</div>
       <div class="card-sub" id="wind-dir-txt">--</div>
+      <div class="card-hint">Kliknij, aby zobaczyć wykres</div>
     </div>
 
-    <div class="card">
+    <div class="card clickable" onclick="openChart('uv', 'Indeks UV', '', 0)">
       <div class="card-title">Indeks UV</div>
       <div class="card-value"><span id="uv">--</span></div>
+      <div class="card-hint">Kliknij, aby zobaczyć wykres</div>
     </div>
 
-    <div class="card">
+    <div class="card clickable" onclick="openChart('lux', 'Jasność', 'lx', 0)">
       <div class="card-title">Jasność</div>
       <div class="card-value"><span id="lux">--</span> <span style="font-size:14px;font-weight:400;">lx</span></div>
+      <div class="card-hint">Kliknij, aby zobaczyć wykres</div>
     </div>
 
     <div class="card full">
@@ -117,6 +139,7 @@
 
   <div class="footer" id="last-update">Zaloguj się, aby połączyć ze stacją...</div>
 
+  <!-- Okno logowania zapisywane lokalnie na telefonie -->
   <div id="login-overlay" class="login-overlay">
     <div class="login-box">
       <h3 class="login-title">Logowanie MQTT</h3>
@@ -141,6 +164,29 @@
     </div>
   </div>
 
+  <!-- Okno wykresu lokalnej historii -->
+  <div id="chart-overlay" class="chart-overlay" onclick="handleChartBackdropClick(event)">
+    <div class="chart-box">
+      <div class="chart-top">
+        <div>
+          <h3 class="chart-title" id="chart-title">Wykres</h3>
+          <p class="chart-sub" id="chart-sub">Historia zbierana lokalnie na tym urządzeniu (bez dodatkowego ruchu serwerowego)</p>
+        </div>
+        <button class="btn-small" onclick="closeChart()">Zamknij</button>
+      </div>
+      <canvas id="history-canvas" width="400" height="220"></canvas>
+      <div class="chart-stats">
+        <span>Min: <strong id="stat-min">--</strong></span>
+        <span>Śr: <strong id="stat-avg">--</strong></span>
+        <span>Max: <strong id="stat-max">--</strong></span>
+        <span>Punktów: <strong id="stat-count">0</strong></span>
+      </div>
+      <div class="row" style="margin-top: 12px;">
+        <button type="button" class="btn-small" onclick="clearMetricHistory()">Wyczyść historię tego parametru</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('sw.js');
@@ -148,6 +194,8 @@
 
     const STORAGE_USER_KEY = 'vevor_mqtt_user';
     const STORAGE_PASS_KEY = 'vevor_mqtt_pass';
+    const STORAGE_HISTORY_KEY = 'vevor_mqtt_history_v1';
+    const MAX_POINTS_PER_METRIC = 250;
     const DEFAULT_USER = 'Rafal';
     const host = 'wss://ia117221.aka.eu-central-1.emqxsl.com:8084/mqtt';
 
@@ -158,7 +206,209 @@
     const passInputEl = document.getElementById('mqtt-pass');
     const loginErrorEl = document.getElementById('login-error');
 
+    const chartOverlayEl = document.getElementById('chart-overlay');
+    const chartTitleEl = document.getElementById('chart-title');
+    const chartSubEl = document.getElementById('chart-sub');
+    const canvasEl = document.getElementById('history-canvas');
+
     let client = null;
+    let activeChart = null; // { key, label, unit, decimals }
+
+    function loadHistoryStore() {
+      try {
+        const raw = localStorage.getItem(STORAGE_HISTORY_KEY);
+        return raw ? JSON.parse(raw) : {};
+      } catch (e) {
+        return {};
+      }
+    }
+
+    let historyStore = loadHistoryStore();
+
+    function saveHistoryStore() {
+      try {
+        localStorage.setItem(STORAGE_HISTORY_KEY, JSON.stringify(historyStore));
+      } catch (e) {
+        // Jeśli przekroczono limit localStorage, przytnij starsze wpisy
+        Object.keys(historyStore).forEach((k) => {
+          if (Array.isArray(historyStore[k]) && historyStore[k].length > 80) {
+            historyStore[k] = historyStore[k].slice(-80);
+          }
+        });
+        try { localStorage.setItem(STORAGE_HISTORY_KEY, JSON.stringify(historyStore)); } catch (_) {}
+      }
+    }
+
+    function recordMetricPoint(metricKey, numVal) {
+      if (isNaN(numVal)) return;
+      if (!Array.isArray(historyStore[metricKey])) {
+        historyStore[metricKey] = [];
+      }
+      historyStore[metricKey].push({
+        t: Date.now(),
+        v: numVal
+      });
+      if (historyStore[metricKey].length > MAX_POINTS_PER_METRIC) {
+        historyStore[metricKey] = historyStore[metricKey].slice(-MAX_POINTS_PER_METRIC);
+      }
+      saveHistoryStore();
+      if (activeChart && activeChart.key === metricKey && chartOverlayEl.classList.contains('active')) {
+        renderChart();
+      }
+    }
+
+    function openChart(key, label, unit, decimals) {
+      activeChart = { key, label, unit, decimals };
+      chartTitleEl.textContent = label + (unit ? ' (' + unit + ')' : '');
+      chartSubEl.textContent = 'Historia zbierana lokalnie w pamięci przeglądarki na tym urządzeniu.';
+      chartOverlayEl.classList.add('active');
+      renderChart();
+    }
+
+    function closeChart() {
+      chartOverlayEl.classList.remove('active');
+      activeChart = null;
+    }
+
+    function handleChartBackdropClick(event) {
+      if (event.target === chartOverlayEl) {
+        closeChart();
+      }
+    }
+
+    function clearMetricHistory() {
+      if (!activeChart) return;
+      historyStore[activeChart.key] = [];
+      saveHistoryStore();
+      renderChart();
+    }
+
+    function formatStatVal(val, unit, decimals) {
+      return val.toFixed(decimals) + (unit ? ' ' + unit : '');
+    }
+
+    function renderChart() {
+      if (!activeChart) return;
+      const points = Array.isArray(historyStore[activeChart.key]) ? historyStore[activeChart.key] : [];
+      const ctx = canvasEl.getContext('2d');
+      const dpr = window.devicePixelRatio || 1;
+      const cssW = canvasEl.clientWidth || 380;
+      const cssH = canvasEl.clientHeight || 220;
+      canvasEl.width = Math.round(cssW * dpr);
+      canvasEl.height = Math.round(cssH * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      ctx.clearRect(0, 0, cssW, cssH);
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(0, 0, cssW, cssH);
+
+      const minEl = document.getElementById('stat-min');
+      const avgEl = document.getElementById('stat-avg');
+      const maxEl = document.getElementById('stat-max');
+      const cntEl = document.getElementById('stat-count');
+
+      cntEl.textContent = String(points.length);
+
+      if (points.length === 0) {
+        minEl.textContent = '--';
+        avgEl.textContent = '--';
+        maxEl.textContent = '--';
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '13px -apple-system, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('Brak zapisanych punktów dla tego parametru.', cssW / 2, cssH / 2 - 8);
+        ctx.font = '11px -apple-system, sans-serif';
+        ctx.fillText('Nowe odczyty dopiszą się automatycznie po nadejściu z MQTT.', cssW / 2, cssH / 2 + 14);
+        return;
+      }
+
+      const vals = points.map((p) => p.v);
+      let minV = Math.min(...vals);
+      let maxV = Math.max(...vals);
+      const avgV = vals.reduce((acc, x) => acc + x, 0) / vals.length;
+
+      minEl.textContent = formatStatVal(minV, activeChart.unit, activeChart.decimals);
+      avgEl.textContent = formatStatVal(avgV, activeChart.unit, activeChart.decimals);
+      maxEl.textContent = formatStatVal(maxV, activeChart.unit, activeChart.decimals);
+
+      if (minV === maxV) {
+        minV -= 1;
+        maxV += 1;
+      }
+
+      const padL = 44;
+      const padR = 14;
+      const padT = 18;
+      const padB = 28;
+      const plotW = Math.max(10, cssW - padL - padR);
+      const plotH = Math.max(10, cssH - padT - padB);
+
+      // Siatka pozioma + etykiety osi Y
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 1;
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '10px -apple-system, sans-serif';
+      ctx.textAlign = 'right';
+
+      for (let i = 0; i <= 3; i++) {
+        const ratio = i / 3;
+        const y = padT + plotH * (1 - ratio);
+        const yVal = minV + (maxV - minV) * ratio;
+        ctx.beginPath();
+        ctx.moveTo(padL, y);
+        ctx.lineTo(padL + plotW, y);
+        ctx.stroke();
+        ctx.fillText(yVal.toFixed(activeChart.decimals), padL - 6, y + 3);
+      }
+
+      // Punkty i linia wykresu
+      const coords = points.map((p, idx) => {
+        const x = points.length === 1
+          ? padL + plotW / 2
+          : padL + (idx / (points.length - 1)) * plotW;
+        const normY = (p.v - minV) / (maxV - minV);
+        const y = padT + (1 - normY) * plotH;
+        return { x, y, t: p.t };
+      });
+
+      // Wypełnienie pod linią
+      ctx.beginPath();
+      ctx.moveTo(coords[0].x, padT + plotH);
+      coords.forEach((c) => ctx.lineTo(c.x, c.y));
+      ctx.lineTo(coords[coords.length - 1].x, padT + plotH);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.14)';
+      ctx.fill();
+
+      // Linia główna
+      ctx.beginPath();
+      coords.forEach((c, idx) => {
+        if (idx === 0) ctx.moveTo(c.x, c.y);
+        else ctx.lineTo(c.x, c.y);
+      });
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+
+      // Kropki jeśli punktów jest niewiele
+      if (coords.length <= 40) {
+        ctx.fillStyle = '#7dd3fc';
+        coords.forEach((c) => {
+          ctx.beginPath();
+          ctx.arc(c.x, c.y, 2.5, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      }
+
+      // Etykiety czasu (pierwszy i ostatni punkt)
+      const fmtTime = (ts) => new Date(ts).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' });
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '10px -apple-system, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText(fmtTime(coords[0].t), padL, cssH - 8);
+      ctx.textAlign = 'right';
+      ctx.fillText(fmtTime(coords[coords.length - 1].t), padL + plotW, cssH - 8);
+    }
 
     const topics = [
       'stacja/vevor/temperatura',
@@ -261,15 +511,24 @@
         lastUpdateEl.textContent = 'Ostatnia aktualizacja: ' + now.toLocaleTimeString('pl-PL');
 
         switch (topic) {
-          case 'stacja/vevor/temperatura':
-            document.getElementById('temp').textContent = parseFloat(val).toFixed(1);
+          case 'stacja/vevor/temperatura': {
+            const num = parseFloat(val);
+            document.getElementById('temp').textContent = num.toFixed(1);
+            recordMetricPoint('temp', num);
             break;
-          case 'stacja/vevor/wilgotnosc':
-            document.getElementById('hum').textContent = parseFloat(val).toFixed(0);
+          }
+          case 'stacja/vevor/wilgotnosc': {
+            const num = parseFloat(val);
+            document.getElementById('hum').textContent = num.toFixed(0);
+            recordMetricPoint('hum', num);
             break;
-          case 'stacja/vevor/wiatr_predkosc':
-            document.getElementById('wind').textContent = parseFloat(val).toFixed(1);
+          }
+          case 'stacja/vevor/wiatr_predkosc': {
+            const num = parseFloat(val);
+            document.getElementById('wind').textContent = num.toFixed(1);
+            recordMetricPoint('wind', num);
             break;
+          }
           case 'stacja/vevor/wiatr_poryw':
             document.getElementById('gust').textContent = parseFloat(val).toFixed(1);
             break;
@@ -277,20 +536,30 @@
             const deg = Math.round(parseFloat(val));
             document.getElementById('wind-dir').textContent = deg;
             document.getElementById('wind-dir-txt').textContent = degToCompass(deg);
+            recordMetricPoint('wind_dir', deg);
             break;
           }
           case 'stacja/vevor/deszcz_suma':
             document.getElementById('rain-total').textContent = parseFloat(val).toFixed(1);
             break;
-          case 'stacja/vevor/deszcz_dzienny':
-            document.getElementById('rain-day').textContent = parseFloat(val).toFixed(1);
+          case 'stacja/vevor/deszcz_dzienny': {
+            const num = parseFloat(val);
+            document.getElementById('rain-day').textContent = num.toFixed(1);
+            recordMetricPoint('rain_day', num);
             break;
-          case 'stacja/vevor/uv':
-            document.getElementById('uv').textContent = parseFloat(val).toFixed(0);
+          }
+          case 'stacja/vevor/uv': {
+            const num = parseFloat(val);
+            document.getElementById('uv').textContent = num.toFixed(0);
+            recordMetricPoint('uv', num);
             break;
-          case 'stacja/vevor/jasnosc':
-            document.getElementById('lux').textContent = parseFloat(val).toFixed(0);
+          }
+          case 'stacja/vevor/jasnosc': {
+            const num = parseFloat(val);
+            document.getElementById('lux').textContent = num.toFixed(0);
+            recordMetricPoint('lux', num);
             break;
+          }
           case 'stacja/vevor/bateria_slaba':
             document.getElementById('battery').textContent = val.toUpperCase() === 'ON' ? 'SŁABA' : 'OK';
             break;
