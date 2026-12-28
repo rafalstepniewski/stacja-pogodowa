@@ -1,4 +1,4 @@
-const CACHE_NAME = 'vevor-pwa-v1';
+const CACHE_NAME = 'vevor-pwa-v2';
 const ASSETS = [
   './',
   './index.html',
